@@ -117,6 +117,9 @@ draw_pad_loop:
     mv a2, s4                   # white
     jal ra, draw_lander
 
+    # Draw the initial full fuel bar.
+    jal ra, draw_fuel_bar
+
 
 # ----------------------------------------------------
 # MAIN GAME LOOP
@@ -357,6 +360,9 @@ draw_current_lander:
     mv a1, s2
     jal ra, draw_lander
 
+    # Draw the initial full fuel bar.
+    jal ra, draw_fuel_bar
+
 
 # ----------------------------------------------------
 # PACE THE LOOP
@@ -391,6 +397,62 @@ draw_lander:
     sw a2, 0(t1)
     sw a2, 4(t1)
     sw a2, 8(t1)
+
+    ret
+
+# ----------------------------------------------------
+# DRAW FUEL BAR
+#
+# The bar occupies columns 2 through 21 on row 1.
+#
+# Each square represents 5 fuel units:
+#   100 fuel -> 20 green squares
+#    50 fuel -> 10 green squares
+#     0 fuel ->  0 green squares
+#
+# Unfilled squares are dark gray.
+#
+# Clobbers: t0 through t6
+# ----------------------------------------------------
+
+draw_fuel_bar:
+    # Read current fuel.
+    la t0, fuel
+    lw t1, 0(t0)
+
+    # Number of filled squares = fuel / 5.
+    li t2, 5
+    div t3, t1, t2              # t3 = filled-square count
+
+    # Calculate the address of (x = 2, y = 1):
+    #
+    # index = 1 * 64 + 2 = 66
+    # byte offset = 66 * 4 = 264
+
+    li t4, 264
+    add t4, s0, t4              # Address of first bar square
+
+    li t5, 0                    # Current bar-square index
+
+fuel_bar_loop:
+    # Choose green if index < filled-square count.
+    blt t5, t3, fuel_square_filled
+
+    # Empty part of the bar is dark gray.
+    li t6, 0x00303030
+    j write_fuel_square
+
+fuel_square_filled:
+    li t6, 0x0000FF00           # Green
+
+write_fuel_square:
+    sw t6, 0(t4)
+
+    addi t4, t4, 4              # Move to next display unit
+    addi t5, t5, 1
+
+    li t6, 20
+    blt t5, t6, fuel_bar_loop
 
     ret
 
